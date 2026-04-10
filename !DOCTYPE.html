@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>하엘의 영단어 공부노트</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 모바일 터치 오작동 방지 및 최적화 */
+        * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+        body { margin: 0; font-family: 'Noto Sans KR', sans-serif; background-color: #f8fbff; color: #333; overflow-x: hidden; }
+        
+        .container { max-width: 500px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+        .screen { display: none; padding: 20px; flex-direction: column; flex-grow: 1; width: 100%; }
+        .active { display: flex; }
+
+        .main-header { 
+            text-align: center; 
+            padding: 60px 20px; 
+            background: #ffffff; 
+            border-radius: 0 0 40px 40px; 
+            box-shadow: 0 10px 25px rgba(72, 52, 212, 0.05);
+            margin-bottom: 30px;
+        }
+        .main-icon { font-size: 60px; margin-bottom: 15px; display: inline-block; }
+        .main-title { font-size: 28px; font-weight: 900; color: #4834d4; margin: 0; }
+
+        /* 안드로이드에서도 잘 눌리는 버튼 스타일 */
+        .btn { 
+            border: none; border-radius: 20px; padding: 20px; font-size: 18px; 
+            font-weight: bold; cursor: pointer; transition: 0.2s; 
+            margin-bottom: 12px; width: 100%; display: block;
+        }
+        .btn-choice { background: #6c5ce7; color: white; }
+        .btn-typing { background: #0984e3; color: white; }
+        .btn-study { background: white; color: #2d3436; border: 2px solid #edf2f7; }
+        .btn:active { transform: scale(0.98); opacity: 0.9; }
+
+        .progress-container { background: #eee; border-radius: 10px; height: 6px; margin-bottom: 20px; }
+        .progress-fill { background: #4834d4; height: 100%; width: 0%; transition: 0.3s; }
+
+        .quiz-card { background: white; border-radius: 30px; padding: 30px 15px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.04); margin-bottom: 20px; }
+        .quiz-word { font-size: 40px; font-weight: 900; color: #2d3436; margin-bottom: 10px; word-break: break-all; }
+        
+        .btn-speak { background: #f0f3ff; border: none; border-radius: 50%; width: 50px; height: 50px; font-size: 20px; color: #4834d4; margin-bottom: 10px; }
+        
+        .choice-list { display: grid; gap: 10px; }
+        .choice-item { background: white; border: 2px solid #f1f2f6; border-radius: 15px; padding: 16px; font-size: 16px; text-align: center; font-weight: 600; }
+        .correct { background: #00b894 !important; color: white; border-color: #00b894 !important; }
+        .wrong { background: #ff7675 !important; color: white; border-color: #ff7675 !important; }
+        
+        .input-word { width: 100%; padding: 18px; font-size: 20px; border: 2px solid #eee; border-radius: 15px; text-align: center; margin-bottom: 10px; outline: none; }
+        
+        .example-box { display: none; background: #fcfcff; border-left: 4px solid #4834d4; padding: 15px; text-align: left; margin-top: 20px; border-radius: 10px; font-size: 14px; }
+        
+        .btn-next { display: none; background: #2d3436; color: white; margin-top: 15px; }
+        .btn-back { background: transparent; color: #b2bec3; font-size: 13px; margin-top: 15px; box-shadow: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="main-screen" class="screen active">
+        <div class="main-header">
+            <div class="main-icon">📖</div>
+            <h1 class="main-title">하엘의 영단어 공부노트</h1>
+        </div>
+        <button class="btn btn-choice" onclick="unlockAudio(); startQuiz('choice')">객관식 퀴즈</button>
+        <button class="btn btn-typing" onclick="unlockAudio(); startQuiz('typing')">주관식 도전</button>
+        <button class="btn btn-study" onclick="unlockAudio(); startQuiz('study')">예문 학습</button>
+    </div>
+
+    <div id="quiz-screen" class="screen">
+        <div id="progress-info" style="margin-bottom: 8px; font-weight: bold; font-size: 13px; color: #b2bec3;">01 / 20</div>
+        <div class="progress-container"><div id="progress-bar" class="progress-fill"></div></div>
+        
+        <div class="quiz-card">
+            <button id="main-speaker" class="btn-speak" style="display:none;" onclick="speakCurrentWord()">🔊</button>
+            <div id="question-word" class="quiz-word">Word</div>
+            <div id="word-answer-peek" style="display:none; color:#4834d4; font-size:20px; font-weight:bold; margin-bottom:10px;">정답</div>
+            
+            <div id="example-box" class="example-box">
+                <div style="color:#2d3436; font-style:italic; margin-bottom:5px;">
+                    <span onclick="speakCurrentExample()">🔊</span> <span id="ex-en-text">Example</span>
+                </div>
+                <div id="ex-ko" style="color:#7f8c8d;">해석</div>
+            </div>
+        </div>
+        
+        <div id="choices" class="choice-list"></div>
+        <div id="typing-ui" style="display:none;">
+            <input type="text" id="user-input" class="input-word" placeholder="영단어를 입력하세요" autocomplete="off">
+            <button class="btn btn-typing" onclick="checkTypingAnswer()">정답 확인</button>
+        </div>
+        <div id="study-ui" style="display:none;">
+            <button class="btn btn-choice" onclick="showStudyResult()">뜻 확인하기</button>
+        </div>
+        <button id="next-btn" class="btn btn-next" onclick="next()">다음으로 👉</button>
+        <button class="btn btn-back" onclick="location.reload()">처음으로</button>
+    </div>
+</div>
+
+<script>
+    // 안드로이드 크롬의 "사용자 터치 전 소리 금지" 정책을 풀기 위한 함수
+    function unlockAudio() {
+        const msg = new SpeechSynthesisUtterance('');
+        window.speechSynthesis.speak(msg);
+    }
+
+    const allDatabase = [
+        {w:"About",m:"~에 대해",ex:"Talk about your hobby.",exk:"너의 취미에 대해 말해라."},
+        {w:"Above",m:"위에",ex:"The lamp is above the table.",exk:"램프는 테이블 위에 있다."},
+        {w:"Across",m:"건너서",ex:"Walk across the street.",exk:"길을 건너라."},
+        {w:"Afraid",m:"두려운",ex:"I'm afraid of dogs.",exk:"나는 개가 무섭다."},
+        {w:"After",m:"~후에",ex:"After school, I study.",exk:"방과 후 나는 공부한다."},
+        {w:"Again",m:"다시",ex:"Try again.",exk:"다시 시도해라."},
+        {w:"Air",m:"공기",ex:"Fresh air is good.",exk:"신선한 공기는 좋다."},
+        {w:"All",m:"모든",ex:"All students are here.",exk:"모든 학생이 여기 있다."},
+        {w:"Almost",m:"거의",ex:"I am almost done.",exk:"거의 다 했다."},
+        {w:"Alone",m:"혼자",ex:"He is alone.",exk:"그는 혼자다."},
+        {w:"Always",m:"항상",ex:"I always wake early.",exk:"나는 항상 일찍 일어난다."},
+        {w:"Angry",m:"화난",ex:"She is angry.",exk:"그녀는 화가 났다."},
+        {w:"Animal",m:"동물",ex:"I love animals.",exk:"나는 동물을 좋아한다."},
+        {w:"Answer",m:"대답하다",ex:"Answer the question.",exk:"질문에 대답해라."},
+        {w:"Any",m:"어떤",ex:"Do you have any questions?",exk:"질문 있니?"},
+        {w:"Around",m:"주변에",ex:"Look around.",exk:"주변을 봐라."},
+        {w:"Art",m:"미술",ex:"Art is fun.",exk:"미술은 재미있다."},
+        {w:"Ask",m:"묻다",ex:"Ask your teacher.",exk:"선생님께 물어봐라."},
+        {w:"Aunt",m:"이모/고모",ex:"My aunt is kind.",exk:"우리 이모는 친절하다."},
+        {w:"Back",m:"뒤",ex:"Go back.",exk:"뒤로 가라."},
+        {w:"Bad",m:"나쁜",ex:"Bad habits.",exk:"나쁜 습관."},
+        {w:"Bag",m:"가방",ex:"My bag is heavy.",exk:"내 가방은 무겁다."},
+        {w:"Ball",m:"공",ex:"Kick the ball.",exk:"공을 차라."},
+        {w:"Beautiful",m:"아름다운",ex:"She is beautiful.",exk:"그녀는 아름답다."},
+        {w:"Because",m:"왜냐하면",ex:"I stayed home because it rained.",exk:"비가 와서 집에 있었다."},
+        {w:"Before",m:"~전에",ex:"Finish before dinner.",exk:"저녁 전에 끝내라."},
+        {w:"Best",m:"최고의",ex:"He is the best.",exk:"그는 최고다."},
+        {w:"Better",m:"더 좋은",ex:"This is better.",exk:"이게 더 낫다."},
+        {w:"Big",m:"큰",ex:"A big house.",exk:"큰 집."},
+        {w:"Bike",m:"자전거",ex:"Ride a bike.",exk:"자전거를 타라."},
+        {w:"Black",m:"검은",ex:"Black shoes.",exk:"검은 신발."},
+        {w:"Blue",m:"파란",ex:"Blue sky.",exk:"파란 하늘."},
+        {w:"Book",m:"책",ex:"Read a book.",exk:"책을 읽어라."},
+        {w:"Boy",m:"소년",ex:"The boy runs.",exk:"소년이 달린다."},
+        {w:"Bread",m:"빵",ex:"Eat bread.",exk:"빵을 먹어라."},
+        {w:"Bring",m:"가져오다",ex:"Bring your bag.",exk:"가방을 가져와라."},
+        {w:"Brother",m:"형/남동생",ex:"My brother is tall.",exk:"내 형은 키가 크다."},
+        {w:"Busy",m:"바쁜",ex:"I am busy.",exk:"나는 바쁘다."},
+        {w:"Buy",m:"사다",ex:"Buy food.",exk:"음식을 사라."},
+        {w:"Call",m:"전화하다",ex:"Call me.",exk:"나에게 전화해라."},
+        {w:"Care",m:"돌보다",ex:"Care for animals.",exk:"동물을 돌봐라."},
+        {w:"Carry",m:"나르다",ex:"Carry the box.",exk:"상자를 옮겨라."},
+        {w:"Clean",m:"깨끗한/청소하다",ex:"Clean your room.",exk:"방을 청소해라."},
+        {w:"Close",m:"닫다",ex:"Close the door.",exk:"문을 닫아라."},
+        {w:"Cold",m:"추운",ex:"It is cold.",exk:"춥다."},
+        {w:"Come",m:"오다",ex:"Come here.",exk:"여기로 와라."},
+        {w:"Cook",m:"요리하다",ex:"Cook dinner.",exk:"저녁을 요리해라."},
+        {w:"Cool",m:"시원한",ex:"Cool weather.",exk:"시원한 날씨."},
+        {w:"Correct",m:"맞는",ex:"Correct answer.",exk:"정답."},
+        {w:"Cute",m:"귀여운",ex:"A cute dog.",exk:"귀여운 강아지."},
+        {w:"Dance",m:"춤추다",ex:"Dance together.",exk:"함께 춤춰라."},
+        {w:"Dark",m:"어두운",ex:"It is dark.",exk:"어둡다."},
+        {w:"Day",m:"하루",ex:"Have a good day.",exk:"좋은 하루 보내라."},
+        {w:"Dear",m:"사랑하는",ex:"Dear friend.",exk:"사랑하는 친구."},
+        {w:"Different",m:"다른",ex:"We are different.",exk:"우리는 다르다."},
+        {w:"Do",m:"하다",ex:"Do your homework.",exk:"숙제를 해라."},
+        {w:"Draw",m:"그리다",ex:"Draw a picture.",exk:"그림을 그려라."},
+        {w:"Drink",m:"마시다",ex:"Drink water.",exk:"물을 마셔라."},
+        {w:"Drive",m:"운전하다",ex:"Drive safely.",exk:"안전하게 운전해라."},
+        {w:"Early",m:"일찍",ex:"Wake up early.",exk:"일찍 일어나라."},
+        {w:"Easy",m:"쉬운",ex:"This is easy.",exk:"이것은 쉽다."},
+        {w:"Eat",m:"먹다",ex:"Eat breakfast.",exk:"아침을 먹어라."},
+        {w:"Enjoy",m:"즐기다",ex:"Enjoy your time.",exk:"시간을 즐겨라."},
+        {w:"Every",m:"매일",ex:"Every day.",exk:"매일."},
+        {w:"Family",m:"가족",ex:"I love my family.",exk:"나는 가족을 사랑한다."},
+        {w:"Far",m:"먼",ex:"It is far.",exk:"멀다."},
+        {w:"Fast",m:"빠른",ex:"Run fast.",exk:"빨리 달려라."},
+        {w:"Feel",m:"느끼다",ex:"I feel happy.",exk:"나는 행복을 느낀다."},
+        {w:"Find",m:"찾다",ex:"Find your key.",exk:"열쇠를 찾아라."},
+        {w:"Fine",m:"좋은",ex:"I'm fine.",exk:"나는 괜찮다."},
+        {w:"Finish",m:"끝내다",ex:"Finish it.",exk:"그것을 끝내라."},
+        {w:"Food",m:"음식",ex:"Delicious food.",exk:"맛있는 음식."},
+        {w:"Friend",m:"친구",ex:"My friend is nice.",exk:"내 친구는 착하다."},
+        {w:"Fun",m:"재미있는",ex:"It is fun.",exk:"재미있다."},
+        {w:"Game",m:"게임",ex:"Play a game.",exk:"게임을 하라."},
+        {w:"Get",m:"얻다",ex:"Get a gift.",exk:"선물을 받아라."},
+        {w:"Girl",m:"소녀",ex:"The girl smiles.",exk:"소녀가 웃는다."},
+        {w:"Give",m:"주다",ex:"Give me water.",exk:"나에게 물을 줘라."},
+        {w:"Go",m:"가다",ex:"Go home.",exk:"집에 가라."},
+        {w:"Good",m:"좋은",ex:"Good job.",exk:"잘했다."},
+        {w:"Great",m:"훌륭한",ex:"Great idea.",exk:"훌륭한 생각이다."},
+        {w:"Happy",m:"행복한",ex:"I am happy.",exk:"나는 행복하다."},
+        {w:"Hard",m:"어려운",ex:"It is hard.",exk:"어렵다."},
+        {w:"Have",m:"가지다",ex:"I have a book.",exk:"나는 책이 있다."},
+        {w:"Help",m:"돕다",ex:"Help me.",exk:"나를 도와줘."},
+        {w:"Here",m:"여기",ex:"Come here.",exk:"여기로 와라."},
+        {w:"Home",m:"집",ex:"Go home.",exk:"집에 가라."},
+        {w:"Hot",m:"더운",ex:"It is hot.",exk:"덥다."},
+        {w:"How",m:"어떻게",ex:"How are you?",exk:"어떻게 지내니?"},
+        {w:"Important",m:"중요한",ex:"It is important.",exk:"중요하다."},
+        {w:"Keep",m:"유지하다",ex:"Keep going.",exk:"계속해라."},
+        {w:"Kind",m:"친절한",ex:"She is kind.",exk:"그녀는 친절하다."},
+        {w:"Know",m:"알다",ex:"I know it.",exk:"나는 그것을 안다."},
+        {w:"Learn",m:"배우다",ex:"Learn English.",exk:"영어를 배워라."},
+        {w:"Leave",m:"떠나다",ex:"Leave now.",exk:"지금 떠나라."},
+        {w:"Like",m:"좋아하다",ex:"I like music.",exk:"나는 음악을 좋아한다."},
+        {w:"Listen",m:"듣다",ex:"Listen carefully.",exk:"잘 들어라."},
+        {w:"Live",m:"살다",ex:"Live well.",exk:"잘 살아라."},
+        {w:"Look",m:"보다",ex:"Look at me.",exk:"나를 봐라."},
+        {w:"Love",m:"사랑하다",ex:"Love your family.",exk:"가족을 사랑해라."},
+        {w:"Make",m:"만들다",ex:"Make a plan.",exk:"계획을 세워라."},
+        {w:"Meet",m:"만나다",ex:"Meet a friend.",exk:"친구를 만나라."},
+        {w:"Move",m:"움직이다",ex:"Move fast.",exk:"빠르게 움직여라."},
+        {w:"Need",m:"필요하다",ex:"I need help.",exk:"나는 도움이 필요하다."},
+        {w:"Open",m:"열다",ex:"Open the door.",exk:"문을 열어라."},
+        {w:"Play",m:"놀다",ex:"Play outside.",exk:"밖에서 놀아라."},
+        {w:"Put",m:"놓다",ex:"Put it here.",exk:"여기에 놓아라."},
+        {w:"Read",m:"읽다",ex:"Read a book.",exk:"책을 읽어라."},
+        {w:"Run",m:"달리다",ex:"Run fast.",exk:"빠르게 달려라."},
+        {w:"Say",m:"말하다",ex:"Say hello.",exk:"인사해라."},
+        {w:"See",m:"보다",ex:"I see you.",exk:"나는 너를 본다."},
+        {w:"Sit",m:"앉다",ex:"Sit down.",exk:"앉아라."},
+        {w:"Sleep",m:"자다",ex:"Sleep well.",exk:"잘 자라."},
+        {w:"Smile",m:"웃다",ex:"Smile always.",exk:"항상 웃어라."},
+        {w:"Speak",m:"말하다",ex:"Speak English.",exk:"영어로 말해라."},
+        {w:"Stand",m:"서다",ex:"Stand up.",exk:"일어나라."},
+        {w:"Start",m:"시작하다",ex:"Start now.",exk:"지금 시작해라."},
+        {w:"Stop",m:"멈추다",ex:"Stop here.",exk:"여기서 멈춰라."},
+        {w:"Study",m:"공부하다",ex:"Study hard.",exk:"열심히 공부해라."},
+        {w:"Take",m:"가지다",ex:"Take a break.",exk:"쉬어라."},
+        {w:"Talk",m:"말하다",ex:"Talk to me.",exk:"나와 이야기해라."},
+        {w:"Think",m:"생각하다",ex:"Think carefully.",exk:"잘 생각해라."},
+        {w:"Try",m:"시도하다",ex:"Try again.",exk:"다시 시도해라."},
+        {w:"Use",m:"사용하다",ex:"Use this.",exk:"이것을 사용해라."},
+        {w:"Wait",m:"기다리다",ex:"Wait here.",exk:"여기서 기다려라."},
+        {w:"Walk",m:"걷다",ex:"Walk slowly.",exk:"천천히 걸어라."},
+        {w:"Watch",m:"보다",ex:"Watch TV.",exk:"TV를 봐라."},
+        {w:"Write",m:"쓰다",ex:"Write your name.",exk:"이름을 써라."}
+    ];
+
+    let sessionWords = [];
+    let current = 0;
+    let score = 0;
+    let quizMode = '';
+
+    function playTTS(text) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-US';
+        utterance.rate = 0.9;
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function speakCurrentWord() { playTTS(sessionWords[current].w); }
+    function speakCurrentExample() { playTTS(sessionWords[current].ex); }
+
+    function startQuiz(mode) {
+        quizMode = mode;
+        current = 0; score = 0;
+        sessionWords = [...allDatabase].sort(() => Math.random() - 0.5).slice(0, 20);
+        document.getElementById('main-screen').classList.remove('active');
+        document.getElementById('quiz-screen').classList.add('active');
+        document.getElementById('choices').style.display = (mode === 'choice') ? 'grid' : 'none';
+        document.getElementById('typing-ui').style.display = (mode === 'typing') ? 'block' : 'none';
+        document.getElementById('study-ui').style.display = (mode === 'study') ? 'block' : 'none';
+        showQuestion();
+    }
+
+    function showQuestion() {
+        const q = sessionWords[current];
+        const wordDisplay = document.getElementById('question-word');
+        const peek = document.getElementById('word-answer-peek');
+        const mainSpeaker = document.getElementById('main-speaker');
+        peek.style.display = 'none';
+        
+        if (quizMode === 'typing') {
+            wordDisplay.innerText = q.m;
+            mainSpeaker.style.display = 'none';
+        } else {
+            wordDisplay.innerText = q.w;
+            mainSpeaker.style.display = 'inline-flex';
+        }
+        
+        document.getElementById('ex-en-text').innerText = q.ex;
+        document.getElementById('ex-ko').innerText = q.exk;
+        document.getElementById('example-box').style.display = 'none';
+        document.getElementById('next-btn').style.display = 'none';
+        document.getElementById('progress-info').innerText = `${String(current + 1).padStart(2, '0')} / 20`;
+        document.getElementById('progress-bar').style.width = `${((current + 1) / 20) * 100}%`;
+
+        if (quizMode === 'choice') {
+            const choicesDiv = document.getElementById('choices');
+            choicesDiv.innerHTML = '';
+            let options = [q.m];
+            while(options.length < 4) {
+                let randomM = allDatabase[Math.floor(Math.random()*allDatabase.length)].m;
+                if(!options.includes(randomM)) options.push(randomM);
+            }
+            options.sort(() => Math.random() - 0.5);
+            options.forEach(opt => {
+                const div = document.createElement('div');
+                div.className = 'choice-item';
+                div.innerText = opt;
+                div.onclick = () => checkChoiceAnswer(div, opt, q.m);
+                choicesDiv.appendChild(div);
+            });
+        } else if (quizMode === 'typing') {
+            const input = document.getElementById('user-input');
+            input.value = ''; input.readOnly = false;
+        }
+    }
+
+    function checkChoiceAnswer(el, selected, correct) {
+        const allChoices = document.querySelectorAll('.choice-item');
+        allChoices.forEach(c => c.onclick = null);
+        if (selected === correct) {
+            el.classList.add('correct');
+            score++;
+            speakCurrentWord();
+        } else {
+            el.classList.add('wrong');
+            allChoices.forEach(c => { if(c.innerText === correct) c.classList.add('correct'); });
+        }
+        showResult();
+    }
+
+    function checkTypingAnswer() {
+        const input = document.getElementById('user-input');
+        const userAnswer = input.value.trim().toLowerCase();
+        const correctAnswer = sessionWords[current].w.toLowerCase();
+        if(!userAnswer) return;
+        input.readOnly = true;
+        if (userAnswer === correctAnswer) {
+            score++;
+            speakCurrentWord();
+        } else {
+            document.getElementById('word-answer-peek').innerText = `정답: ${sessionWords[current].w}`;
+            document.getElementById('word-answer-peek').style.display = 'block';
+        }
+        showResult();
+    }
+
+    function showStudyResult() {
+        document.getElementById('word-answer-peek').innerText = `뜻: ${sessionWords[current].m}`;
+        document.getElementById('word-answer-peek').style.display = 'block';
+        document.getElementById('study-ui').style.display = 'none';
+        speakCurrentWord();
+        showResult();
+    }
+
+    function showResult() {
+        document.getElementById('example-box').style.display = 'block';
+        document.getElementById('next-btn').style.display = 'block';
+    }
+
+    function next() {
+        current++;
+        if (current < 20) {
+            if(quizMode === 'study') document.getElementById('study-ui').style.display = 'block';
+            showQuestion();
+        } else {
+            alert(`🎉 완료! ${score * 5}점을 얻었습니다!`);
+            location.reload();
+        }
+    }
+</script>
+
+</body>
+</html>
